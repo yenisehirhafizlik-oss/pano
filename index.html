@@ -45,7 +45,11 @@ const VERI = {
   ],
 
   // Google E-Tablo "Web'de yayınla" CSV adresi. Doluysa yukarıdaki bilgiler tablodan okunur.
-  tabloAdresi: "",
+  tabloAdresi: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQEQDaxyBvWXAyxjb9s1w_Ny2-AagZBwkl8w2YaIHbEoZ6kXTtiMC_6NaB_SJj92AzLvrjuP5PoNrTG/pub?gid=2016008916&single=true&output=csv",
+
+  // Görevliler: [gün, görev, kişi]. Gün: Pazartesi…Pazar, "Her gün" ya da GG.AA.YYYY
+  gorevler: [
+  ],
 
   // Hava durumu konumu (Pendik / Yenişehir Mah.). Boş bırakılırsa hava kutusu gösterilmez.
   havaKonum: { enlem: 40.90, boylam: 29.29 },
@@ -112,6 +116,12 @@ aside{display:grid;grid-template-rows:330px 1fr auto;gap:24px;min-height:0}aside
 .yaklasan h3{font-size:30px;letter-spacing:4px;color:var(--te);margin-bottom:18px}
 .olay{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-bottom:2px solid #e6eeee;font-size:30px;gap:20px}
 .olay:last-child{border:0}.olay b{font-weight:700}.olay span{color:#5a6b80;white-space:nowrap;font-size:26px}
+aside.gorevli{grid-template-rows:300px auto 1fr}aside.gorevli .slogan{display:none}
+.bugun{display:none;padding:24px 40px;background:#fff8e6;border:3px solid var(--go)}
+aside.gorevli .bugun{display:block}
+.bugun h3{font-size:28px;letter-spacing:4px;color:#b7791f;margin-bottom:10px}
+.gorev{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:8px 0;font-size:30px}
+.gorev span{color:#5a6b80;font-size:26px;white-space:nowrap}.gorev b{font-weight:800;text-align:right}
 .slogan{background:var(--la);color:var(--go);font-size:30px;font-weight:800;text-align:center;padding:22px 24px;line-height:1.35}
 /* alt bant */
 footer{background:var(--la);color:#fff;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
@@ -135,6 +145,7 @@ footer .bas{background:var(--go);color:var(--la);font-weight:800;font-size:30px;
     <div class="kart" id="sahne"><div class="noktalar" id="nok"></div></div>
     <aside>
       <div class="kart sayac" id="sayac"></div>
+      <div class="kart bugun" id="bugun"></div>
       <div class="kart yaklasan"><h3>YAKLAŞAN</h3><div id="liste"></div></div>
       <div class="kart slogan" id="slogan"></div>
     </aside>
@@ -148,7 +159,7 @@ const $=id=>document.getElementById(id);
 const AY=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 const GUN=["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const tarih=s=>{s=String(s).trim();let y,m,d;if(s.includes(".")||s.includes("/")){[d,m,y]=s.split(/[.\/]/).map(Number)}else{[y,m,d]=s.split("-").map(Number)}return new Date(y,m-1,d)};
+const tarih=s=>{s=String(s).trim();let y,m,d;if(s.includes(".")){[d,m,y]=s.split(".").map(Number)}else if(s.includes("/")){[m,d,y]=s.split("/").map(Number)}else{[y,m,d]=s.split("-").map(Number)}return new Date(y,m-1,d)};
 const kisa=d=>d.getDate()+" "+AY[d.getMonth()];
 
 /* ekranı TV çözünürlüğüne sığdır */
@@ -184,7 +195,7 @@ function csv(s){const R=[];let r=[],f="",q=false;for(let i=0;i<s.length;i++){con
   else if(c=='"')q=true;else if(c==","){r.push(f);f=""}else if(c=="\n"){r.push(f);R.push(r);r=[];f=""}else if(c!="\r")f+=c}
   r.push(f);R.push(r);return R}
 function tabloyuIsle(rows){
-  const v={hadis:{metin:"",kaynak:""},enler:[],ilerleme:[],duyurular:[],takvim:[]},G={};
+  const v={hadis:{metin:"",kaynak:""},enler:[],ilerleme:[],duyurular:[],takvim:[],gorevler:[]},G={};
   rows.forEach(r=>{const tur=(r[0]||"").trim().toLocaleLowerCase("tr"),a=(r[1]||"").trim(),b=(r[2]||"").trim(),c=(r[3]||"").trim();
     if(!tur||!a)return;
     if(tur=="hadis"){v.hadis.metin=a;v.hadis.kaynak=b}
@@ -192,7 +203,9 @@ function tabloyuIsle(rows){
     else if(tur=="ilerleme")v.ilerleme.push({sayi:a,yazi:b,alt:c});
     else if(tur=="duyuru")v.duyurular.push(a);
     else if(tur=="takvim"&&b&&c)v.takvim.push([a,b,c]);
+    else if((tur=="görev"||tur=="gorev")&&b&&c)v.gorevler.push([a,b,c]);
     else if(tur=="slogan")VERI.slogan=a;});
+  VERI.gorevler=v.gorevler;
   VERI.hadis=v.hadis;VERI.enler=v.enler;VERI.ilerleme=v.ilerleme;
   if(v.duyurular.length)VERI.duyurular=v.duyurular;if(v.takvim.length)VERI.takvim=v.takvim;
 }
@@ -219,8 +232,18 @@ havaOku();setInterval(havaOku,30*60*1000);
 
 /* saat, sayaç, gece modu */
 function dk(s){const [h,m]=s.split(":").map(Number);return h*60+m}
+function gorevCiz(n,bugun){
+  const gun=GUN[n.getDay()].toLocaleLowerCase("tr"),M={};
+  (VERI.gorevler||[]).forEach(g=>{const s=String(g[0]).trim(),k=s.toLocaleLowerCase("tr");let p=0;
+    if(k=="her gün"||k=="hergün")p=1;else if(k==gun)p=2;else if(/\d/.test(s)&&tarih(s).getTime()==bugun.getTime())p=3;
+    if(p&&(!M[g[1]]||M[g[1]].p<=p)){if(!M[g[1]]||M[g[1]].p<p)M[g[1]]={p,k:[]};M[g[1]].k.push(g[2])}});
+  const L=Object.keys(M).slice(0,4);
+  $("bugun").innerHTML="<h3>BUGÜN</h3>"+L.map(x=>`<div class="gorev"><span>${esc(x)}</span><b>${esc(M[x].k.join(", "))}</b></div>`).join("");
+  document.querySelector("aside").classList.toggle("gorevli",L.length>0);
+}
 function guncelle(){
   const n=new Date(),bugun=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  gorevCiz(n,bugun);
   $("saat").textContent=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");
   $("tarih").textContent=n.getDate()+" "+AY[n.getMonth()]+" "+n.getFullYear()+" · "+GUN[n.getDay()];
   const t=n.getHours()*60+n.getMinutes(),g1=dk(VERI.geceBaslangic),g2=dk(VERI.geceBitis);
