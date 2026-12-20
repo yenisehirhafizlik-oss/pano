@@ -44,6 +44,12 @@ const VERI = {
     ["2027-03-15","2027-03-28","2. dönem 1. yazılı kampı"]
   ],
 
+  // Google E-Tablo "Web'de yayınla" CSV adresi. Doluysa yukarıdaki bilgiler tablodan okunur.
+  tabloAdresi: "",
+
+  // Hava durumu konumu (Pendik / Yenişehir Mah.). Boş bırakılırsa hava kutusu gösterilmez.
+  havaKonum: { enlem: 40.90, boylam: 29.29 },
+
   slogan: "Gökyüzünü Yıldızlar, Yeryüzünü Hafızlar Süsler",
   geceBaslangic: "22:20",   // bu saatten sonra ekran "Hayırlı geceler" moduna geçer
   geceBitis: "05:00",
@@ -62,7 +68,12 @@ header{background:var(--la);color:#fff;display:flex;align-items:center;padding:0
 header img{width:104px;height:104px;border-radius:16px;background:#fff;padding:4px}
 .kurum b{display:block;font-size:46px;font-weight:800;letter-spacing:1px}
 .kurum span{font-size:28px;color:#7fd6d0;letter-spacing:3px;font-weight:600}
-.saat{margin-left:auto;text-align:right}
+.hava{margin-left:auto;display:none;align-items:center;gap:20px;padding-right:44px;margin-right:44px;border-right:2px solid rgba(255,255,255,.2)}
+.hava i{font-style:normal;font-size:76px;line-height:1}
+.hava b{display:block;font-size:64px;font-weight:800;line-height:1}
+.hava span{display:block;font-size:24px;color:#9fc4d8;font-weight:600;margin-top:6px}
+.saat{text-align:right}
+.hava:not([style*="flex"])+.saat{margin-left:auto}
 .saat b{display:block;font-size:84px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .saat span{font-size:28px;color:var(--go);font-weight:600}
 /* gövde */
@@ -117,6 +128,7 @@ footer .bas{background:var(--go);color:var(--la);font-weight:800;font-size:30px;
   <header>
     <img id="logo" alt="Logo">
     <div class="kurum"><b>YENİŞEHİR HAFIZLIK PROJESİ</b><span>2. KAT ETÜT</span></div>
+    <div class="hava" id="hava"></div>
     <div class="saat"><b id="saat">--:--</b><span id="tarih"></span></div>
   </header>
   <main>
@@ -136,7 +148,7 @@ const $=id=>document.getElementById(id);
 const AY=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
 const GUN=["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const tarih=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const tarih=s=>{s=String(s).trim();let y,m,d;if(s.includes(".")||s.includes("/")){[d,m,y]=s.split(/[.\/]/).map(Number)}else{[y,m,d]=s.split("-").map(Number)}return new Date(y,m-1,d)};
 const kisa=d=>d.getDate()+" "+AY[d.getMonth()];
 
 /* ekranı TV çözünürlüğüne sığdır */
@@ -145,23 +157,65 @@ function sigdir(){const s=Math.min(innerWidth/1920,innerHeight/1080),st=$("stage
 addEventListener("resize",sigdir);sigdir();
 
 /* bölümleri kur (boş olanlar atlanır) */
-const B=[];
-if(VERI.hadis&&VERI.hadis.metin) B.push(["Haftanın Hadis-i Şerifi",
-  `<div class="hadis">“${esc(VERI.hadis.metin)}”</div><div class="kaynak">${esc(VERI.hadis.kaynak||"")}</div>`]);
-if(VERI.enler&&VERI.enler.length) B.push(["Haftanın Enleri",
-  `<div class="enler">${VERI.enler.slice(0,6).map(g=>`<div class="grup"><h3>${esc(g.grup)}</h3>${(g.liste||[]).slice(0,4).map(x=>`<p><b>${esc(x[0])}</b> <i>· ${esc(x[1])}</i></p>`).join("")}</div>`).join("")}</div>`]);
-if(VERI.ilerleme&&VERI.ilerleme.length) B.push(["Birlikte İlerliyoruz",
-  `<div class="ilerleme">${VERI.ilerleme.slice(0,3).map(x=>`<div class="sayi"><b>${esc(x.sayi)}</b><span>${esc(x.yazi)}</span><i>${esc(x.alt||"")}</i></div>`).join("")}</div>`]);
-B.push(["Bir Sorun mu Var?",`<div class="dur">DUR <span>·</span> DÜŞÜN<br>DOĞRU KİŞİYE SÖYLE<br><span>ÇÖZÜM ARA</span></div>`]);
-const sahne=$("sahne");
-B.forEach((b,i)=>{const d=document.createElement("div");d.className="bolum";d.innerHTML=`<div class="etiket">${b[0]}</div>${b[1]}`;sahne.insertBefore(d,$("nok"));$("nok").appendChild(document.createElement("i"))});
-let cur=-1;function sonraki(){const el=sahne.querySelectorAll(".bolum"),n=$("nok").children;
-  if(cur>=0){el[cur].classList.remove("on");n[cur].classList.remove("on")}cur=(cur+1)%el.length;el[cur].classList.add("on");n[cur].classList.add("on")}
-sonraki();setInterval(sonraki,(VERI.bolumSuresi||15)*1000);
+const sahne=$("sahne");let cur=-1,donguZ=null,imza="";
+function kur(){
+  const B=[];
+  if(VERI.hadis&&VERI.hadis.metin) B.push(["Haftanın Hadis-i Şerifi",
+    `<div class="hadis">“${esc(VERI.hadis.metin)}”</div><div class="kaynak">${esc(VERI.hadis.kaynak||"")}</div>`]);
+  if(VERI.enler&&VERI.enler.length) B.push(["Haftanın Enleri",
+    `<div class="enler">${VERI.enler.slice(0,6).map(g=>`<div class="grup"><h3>${esc(g.grup)}</h3>${(g.liste||[]).slice(0,4).map(x=>`<p><b>${esc(x[0])}</b> <i>· ${esc(x[1])}</i></p>`).join("")}</div>`).join("")}</div>`]);
+  if(VERI.ilerleme&&VERI.ilerleme.length) B.push(["Birlikte İlerliyoruz",
+    `<div class="ilerleme">${VERI.ilerleme.slice(0,3).map(x=>`<div class="sayi"><b>${esc(x.sayi)}</b><span>${esc(x.yazi)}</span><i>${esc(x.alt||"")}</i></div>`).join("")}</div>`]);
+  B.push(["Bir Sorun mu Var?",`<div class="dur">DUR <span>·</span> DÜŞÜN<br>DOĞRU KİŞİYE SÖYLE<br><span>ÇÖZÜM ARA</span></div>`]);
+  const yeni=JSON.stringify([B,VERI.duyurular,VERI.slogan]);if(yeni===imza)return;imza=yeni;
+  sahne.querySelectorAll(".bolum").forEach(e=>e.remove());$("nok").innerHTML="";
+  B.forEach(b=>{const d=document.createElement("div");d.className="bolum";d.innerHTML=`<div class="etiket">${b[0]}</div>${b[1]}`;sahne.insertBefore(d,$("nok"));$("nok").appendChild(document.createElement("i"))});
+  cur=-1;sonraki();clearInterval(donguZ);donguZ=setInterval(sonraki,(VERI.bolumSuresi||15)*1000);
+  $("slogan").textContent="✦ "+VERI.slogan+" ✦";
+  const k=$("kayan");k.innerHTML=(VERI.duyurular||[]).map(x=>`<span>${esc(x)}</span>`).join("");
+  k.style.animationDuration=Math.max(30,k.textContent.length*0.28)+"s";
+}
+function sonraki(){const el=sahne.querySelectorAll(".bolum"),n=$("nok").children;if(!el.length)return;
+  if(cur>=0&&el[cur]){el[cur].classList.remove("on");n[cur].classList.remove("on")}cur=(cur+1)%el.length;el[cur].classList.add("on");n[cur].classList.add("on")}
 
-$("slogan").textContent="✦ "+VERI.slogan+" ✦";
-const k=$("kayan");k.innerHTML=VERI.duyurular.map(x=>`<span>${esc(x)}</span>`).join("");
-k.style.animationDuration=Math.max(30,k.textContent.length*0.28)+"s";
+/* Google E-Tablo'dan veri oku (tablo adresi girildiyse) */
+function csv(s){const R=[];let r=[],f="",q=false;for(let i=0;i<s.length;i++){const c=s[i];
+  if(q){if(c=='"'){if(s[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c=='"')q=true;else if(c==","){r.push(f);f=""}else if(c=="\n"){r.push(f);R.push(r);r=[];f=""}else if(c!="\r")f+=c}
+  r.push(f);R.push(r);return R}
+function tabloyuIsle(rows){
+  const v={hadis:{metin:"",kaynak:""},enler:[],ilerleme:[],duyurular:[],takvim:[]},G={};
+  rows.forEach(r=>{const tur=(r[0]||"").trim().toLocaleLowerCase("tr"),a=(r[1]||"").trim(),b=(r[2]||"").trim(),c=(r[3]||"").trim();
+    if(!tur||!a)return;
+    if(tur=="hadis"){v.hadis.metin=a;v.hadis.kaynak=b}
+    else if(tur=="en"&&b){if(!G[a]){G[a]=[];v.enler.push({grup:a,liste:G[a]})}G[a].push([b,c])}
+    else if(tur=="ilerleme")v.ilerleme.push({sayi:a,yazi:b,alt:c});
+    else if(tur=="duyuru")v.duyurular.push(a);
+    else if(tur=="takvim"&&b&&c)v.takvim.push([a,b,c]);
+    else if(tur=="slogan")VERI.slogan=a;});
+  VERI.hadis=v.hadis;VERI.enler=v.enler;VERI.ilerleme=v.ilerleme;
+  if(v.duyurular.length)VERI.duyurular=v.duyurular;if(v.takvim.length)VERI.takvim=v.takvim;
+}
+function tabloOku(){if(!VERI.tabloAdresi)return;
+  fetch(VERI.tabloAdresi+(VERI.tabloAdresi.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"})
+   .then(r=>{if(!r.ok)throw 0;return r.text()})
+   .then(s=>{try{localStorage.setItem("yhpTablo",s)}catch(e){}tabloyuIsle(csv(s));kur();guncelle()})
+   .catch(()=>{});}
+try{const s=localStorage.getItem("yhpTablo");if(s&&VERI.tabloAdresi)tabloyuIsle(csv(s))}catch(e){}
+kur();tabloOku();setInterval(tabloOku,10*60*1000);
+
+
+/* hava durumu (Open-Meteo, üyeliksiz; yalnızca sayı alır) */
+const HK={0:["☀️","Açık"],1:["🌤️","Az bulutlu"],2:["⛅","Parçalı bulutlu"],3:["☁️","Bulutlu"],45:["🌫️","Sisli"],48:["🌫️","Sisli"],51:["🌦️","Çisenti"],53:["🌦️","Çisenti"],55:["🌦️","Çisenti"],56:["🌧️","Dondurucu çisenti"],57:["🌧️","Dondurucu çisenti"],61:["🌧️","Hafif yağmur"],63:["🌧️","Yağmurlu"],65:["🌧️","Kuvvetli yağmur"],66:["🌧️","Dondurucu yağmur"],67:["🌧️","Dondurucu yağmur"],71:["🌨️","Hafif kar"],73:["🌨️","Karlı"],75:["❄️","Yoğun kar"],77:["🌨️","Kar taneleri"],80:["🌦️","Sağanak"],81:["🌧️","Sağanak"],82:["⛈️","Kuvvetli sağanak"],85:["🌨️","Kar sağanağı"],86:["❄️","Kar sağanağı"],95:["⛈️","Gök gürültülü"],96:["⛈️","Dolu"],99:["⛈️","Dolu"]};
+function havaOku(){const k=VERI.havaKonum;if(!k||k.enlem==null)return;
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${k.enlem}&longitude=${k.boylam}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FIstanbul&forecast_days=1`,{cache:"no-store"})
+   .then(r=>{if(!r.ok)throw 0;return r.json()})
+   .then(j=>{const c=Number(j.current.weather_code),t=Math.round(Number(j.current.temperature_2m)),
+      mx=Math.round(Number(j.daily.temperature_2m_max[0])),mn=Math.round(Number(j.daily.temperature_2m_min[0]));
+      if(!isFinite(t))throw 0;const h=HK[c]||["🌡️",""];
+      $("hava").innerHTML=`<i>${h[0]}</i><div><b>${t}°</b><span>${esc(h[1])} · ${mx}° / ${mn}°</span></div>`;$("hava").style.display="flex"})
+   .catch(()=>{$("hava").style.display="none"});}
+havaOku();setInterval(havaOku,30*60*1000);
 
 /* saat, sayaç, gece modu */
 function dk(s){const [h,m]=s.split(":").map(Number);return h*60+m}
@@ -181,7 +235,7 @@ function guncelle(){
   $("liste").innerHTML=O.filter(o=>!suren.includes(o)||suren.indexOf(o)>0).slice(0,4).map(o=>`<div class="olay"><b>${esc(o.ad)}</b><span>${kisa(o.a)}</span></div>`).join("")||"<div class='olay'>—</div>";
 }
 guncelle();setInterval(guncelle,20000);
-/* bir günde bir kez yenile (takılmalara karşı) */
-setTimeout(()=>location.reload(),6*3600*1000);
+/* saatte bir yenile: güncellemeler en geç 1 saatte ekrana gelir */
+setTimeout(()=>location.reload(),3600*1000);
 </script>
 </body></html>
