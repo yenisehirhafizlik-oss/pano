@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>YHP Dijital Pano</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* =====================================================================
+   HAFTALIK GÜNCELLEME ALANI — Ekran sorumlusu yalnızca bu bölümü değiştirir.
+   Kurallar: Ad + soyadın baş harfi ("Ahmet Y."). Not, puan, sıralama YAZILMAZ.
+   Boş bırakılan bölüm ekranda gösterilmez.
+   ===================================================================== */
+const VERI = {
+
+  hadis: {
+    metin: "Allah, sizden birinizin yaptığı işi sağlam ve güzel yapmasını sever.",
+    kaynak: "Beyhakî, Şuabü'l-Îmân"
+  },
+
+  // Haftanın Enleri — her grup için en fazla 4 satır. Örnek:
+  // { grup: "6A2", liste: [ ["Ahmet Y.", "Haftanın En Çok Gelişeni"], ["Ömer K.", "Akran Nezaketi"] ] },
+  enler: [
+  ],
+
+  // Kurum geneli, isimsiz sayılar (en fazla 3). Örnek:
+  // { sayi: "41", yazi: "zayıfsız talebe", alt: "1. yazılılarda 32 idi" },
+  ilerleme: [
+  ],
+
+  // Alt bantta kayan duyurular
+  duyurular: [
+    "2. yazılı kampı başladı: Her etüt bir adım.",
+    "Bir sorun mu var? DUR · DÜŞÜN · DOĞRU KİŞİYE SÖYLE · ÇÖZÜM ARA",
+    "Aynı Sistem · Aynı Dil · Aynı Hedef"
+  ],
+
+  // Takvim (başlangıç–bitiş). Sayaç bir sonraki olayı kendiliğinden gösterir.
+  takvim: [
+    ["2026-12-21","2026-12-27","5-6-7. sınıf deneme"],
+    ["2026-12-28","2027-01-03","8. sınıf deneme"],
+    ["2027-01-04","2027-01-15","1. dönem 2. yazılılar"],
+    ["2027-01-18","2027-01-24","8. sınıf deneme"],
+    ["2027-01-25","2027-02-07","Sömestr tatili"],
+    ["2027-02-08","2027-03-07","Ramazan-ı Şerif"],
+    ["2027-02-22","2027-02-28","5-6-7-8. sınıf deneme"],
+    ["2027-03-15","2027-03-28","2. dönem 1. yazılı kampı"]
+  ],
+
+  slogan: "Gökyüzünü Yıldızlar, Yeryüzünü Hafızlar Süsler",
+  geceBaslangic: "22:20",   // bu saatten sonra ekran "Hayırlı geceler" moduna geçer
+  geceBitis: "05:00",
+  bolumSuresi: 15           // her bölüm kaç saniye ekranda kalsın
+};
+/* ===================== GÜNCELLEME ALANI SONU ===================== */
+</script>
+<style>
+:root{--te:#008888;--la:#183050;--go:#FDB02C;--bg:#eef5f5}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#0d1b2e}
+body{font-family:Roboto,"Segoe UI",system-ui,sans-serif}
+#stage{width:1920px;height:1080px;position:absolute;left:0;top:0;transform-origin:0 0;background:var(--bg);color:var(--la);display:grid;grid-template-rows:150px 834px 96px;overflow:hidden}
+/* üst bant */
+header{background:var(--la);color:#fff;display:flex;align-items:center;padding:0 56px;gap:30px}
+header img{width:104px;height:104px;border-radius:16px;background:#fff;padding:4px}
+.kurum b{display:block;font-size:46px;font-weight:800;letter-spacing:1px}
+.kurum span{font-size:28px;color:#7fd6d0;letter-spacing:3px;font-weight:600}
+.saat{margin-left:auto;text-align:right}
+.saat b{display:block;font-size:84px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.saat span{font-size:28px;color:var(--go);font-weight:600}
+/* gövde */
+main{display:grid;grid-template-columns:1fr 600px;gap:32px;padding:32px 56px;min-height:0;height:834px}main>*{min-height:0}
+.kart{background:#fff;border-radius:28px;box-shadow:0 6px 24px rgba(24,48,80,.10);position:relative;overflow:hidden}
+#sahne{padding:56px 72px}
+.bolum{position:absolute;inset:40px 72px 80px;opacity:0;transform:translateY(24px);transition:opacity .9s,transform .9s;display:flex;flex-direction:column;justify-content:center}
+.bolum.on{opacity:1;transform:none}
+.etiket{font-size:34px;font-weight:800;letter-spacing:6px;color:var(--te);text-transform:uppercase;margin-bottom:36px;display:flex;align-items:center;gap:18px}
+.etiket:before{content:"";width:16px;height:52px;background:var(--go);border-radius:4px}
+.hadis{font-size:76px;font-weight:700;line-height:1.25}
+.hadis em{font-style:normal;color:var(--te)}
+.kaynak{font-size:36px;color:var(--te);margin-top:36px;font-weight:600}
+.enler{display:grid;grid-template-columns:1fr 1fr;gap:22px 36px}
+.grup{border-left:10px solid var(--te);padding:6px 0 6px 24px}
+.grup h3{font-size:32px;color:var(--te);letter-spacing:2px;margin-bottom:8px}
+.grup p{font-size:30px;line-height:1.45}.grup p b{font-weight:800}.grup p i{font-style:normal;color:#5a6b80}
+.ilerleme{display:flex;gap:36px}
+.sayi{flex:1;background:var(--la);color:#fff;border-radius:24px;padding:44px 30px;text-align:center}
+.sayi b{display:block;font-size:130px;line-height:1;color:var(--go);font-weight:800}
+.sayi span{display:block;font-size:38px;font-weight:700;margin-top:18px}
+.sayi i{display:block;font-style:normal;font-size:26px;color:#9fc4d8;margin-top:10px}
+.dur{font-size:92px;font-weight:800;line-height:1.3}
+.dur span{color:var(--te)}
+.noktalar{position:absolute;left:72px;bottom:40px;display:flex;gap:14px}
+.noktalar i{width:18px;height:18px;border-radius:50%;background:#cfdede;transition:.4s}
+.noktalar i.on{background:var(--te);width:54px;border-radius:9px}
+/* sağ sütun */
+aside{display:grid;grid-template-rows:330px 1fr auto;gap:24px;min-height:0}aside>*{min-height:0;overflow:hidden}
+.sayac{background:var(--te);color:#fff;padding:30px 40px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+.sayac small{font-size:30px;font-weight:700;letter-spacing:3px;display:block;opacity:.95}
+.sayac b{display:block;font-size:150px;line-height:1;font-weight:800;margin:6px 0}
+.sayac span{font-size:36px;font-weight:700}
+.sayac em{display:block;font-style:normal;font-size:30px;color:var(--go);margin-top:12px;font-weight:700}
+.yaklasan{padding:26px 40px}
+.yaklasan h3{font-size:30px;letter-spacing:4px;color:var(--te);margin-bottom:18px}
+.olay{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-bottom:2px solid #e6eeee;font-size:30px;gap:20px}
+.olay:last-child{border:0}.olay b{font-weight:700}.olay span{color:#5a6b80;white-space:nowrap;font-size:26px}
+.slogan{background:var(--la);color:var(--go);font-size:30px;font-weight:800;text-align:center;padding:22px 24px;line-height:1.35}
+/* alt bant */
+footer{background:var(--la);color:#fff;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+footer .bas{background:var(--go);color:var(--la);font-weight:800;font-size:30px;padding:0 36px;height:100%;display:flex;align-items:center;letter-spacing:3px;z-index:1}
+.kayan{display:inline-block;font-size:34px;font-weight:600;padding-left:100%;animation:kay linear infinite}
+.kayan span{margin-right:120px}.kayan span:before{content:"✦ ";color:var(--go)}
+@keyframes kay{to{transform:translateX(-100%)}}
+/* gece */
+#gece{position:absolute;inset:0;background:#06101d;color:#3d5a78;display:none;align-items:center;justify-content:center;flex-direction:column;font-size:60px;font-weight:700;gap:20px}
+#gece small{font-size:36px}
+</style></head>
+<body>
+<div id="stage">
+  <header>
+    <img id="logo" alt="Logo">
+    <div class="kurum"><b>YENİŞEHİR HAFIZLIK PROJESİ</b><span>2. KAT ETÜT</span></div>
+    <div class="saat"><b id="saat">--:--</b><span id="tarih"></span></div>
+  </header>
+  <main>
+    <div class="kart" id="sahne"><div class="noktalar" id="nok"></div></div>
+    <aside>
+      <div class="kart sayac" id="sayac"></div>
+      <div class="kart yaklasan"><h3>YAKLAŞAN</h3><div id="liste"></div></div>
+      <div class="kart slogan" id="slogan"></div>
+    </aside>
+  </main>
+  <footer><div class="bas">DUYURU</div><div class="kayan" id="kayan"></div></footer>
+  <div id="gece"><div>Hayırlı geceler</div><small>Yenişehir Hafızlık Projesi</small></div>
+</div>
+<script>
+document.getElementById("logo").src="data:image/jpeg;base64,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";
+const $=id=>document.getElementById(id);
+const AY=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+const GUN=["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const tarih=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const kisa=d=>d.getDate()+" "+AY[d.getMonth()];
+
+/* ekranı TV çözünürlüğüne sığdır */
+function sigdir(){const s=Math.min(innerWidth/1920,innerHeight/1080),st=$("stage");
+  st.style.transform=`scale(${s})`;st.style.left=(innerWidth-1920*s)/2+"px";st.style.top=(innerHeight-1080*s)/2+"px"}
+addEventListener("resize",sigdir);sigdir();
+
+/* bölümleri kur (boş olanlar atlanır) */
+const B=[];
+if(VERI.hadis&&VERI.hadis.metin) B.push(["Haftanın Hadis-i Şerifi",
+  `<div class="hadis">“${esc(VERI.hadis.metin)}”</div><div class="kaynak">${esc(VERI.hadis.kaynak||"")}</div>`]);
+if(VERI.enler&&VERI.enler.length) B.push(["Haftanın Enleri",
+  `<div class="enler">${VERI.enler.slice(0,6).map(g=>`<div class="grup"><h3>${esc(g.grup)}</h3>${(g.liste||[]).slice(0,4).map(x=>`<p><b>${esc(x[0])}</b> <i>· ${esc(x[1])}</i></p>`).join("")}</div>`).join("")}</div>`]);
+if(VERI.ilerleme&&VERI.ilerleme.length) B.push(["Birlikte İlerliyoruz",
+  `<div class="ilerleme">${VERI.ilerleme.slice(0,3).map(x=>`<div class="sayi"><b>${esc(x.sayi)}</b><span>${esc(x.yazi)}</span><i>${esc(x.alt||"")}</i></div>`).join("")}</div>`]);
+B.push(["Bir Sorun mu Var?",`<div class="dur">DUR <span>·</span> DÜŞÜN<br>DOĞRU KİŞİYE SÖYLE<br><span>ÇÖZÜM ARA</span></div>`]);
+const sahne=$("sahne");
+B.forEach((b,i)=>{const d=document.createElement("div");d.className="bolum";d.innerHTML=`<div class="etiket">${b[0]}</div>${b[1]}`;sahne.insertBefore(d,$("nok"));$("nok").appendChild(document.createElement("i"))});
+let cur=-1;function sonraki(){const el=sahne.querySelectorAll(".bolum"),n=$("nok").children;
+  if(cur>=0){el[cur].classList.remove("on");n[cur].classList.remove("on")}cur=(cur+1)%el.length;el[cur].classList.add("on");n[cur].classList.add("on")}
+sonraki();setInterval(sonraki,(VERI.bolumSuresi||15)*1000);
+
+$("slogan").textContent="✦ "+VERI.slogan+" ✦";
+const k=$("kayan");k.innerHTML=VERI.duyurular.map(x=>`<span>${esc(x)}</span>`).join("");
+k.style.animationDuration=Math.max(30,k.textContent.length*0.28)+"s";
+
+/* saat, sayaç, gece modu */
+function dk(s){const [h,m]=s.split(":").map(Number);return h*60+m}
+function guncelle(){
+  const n=new Date(),bugun=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  $("saat").textContent=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");
+  $("tarih").textContent=n.getDate()+" "+AY[n.getMonth()]+" "+n.getFullYear()+" · "+GUN[n.getDay()];
+  const t=n.getHours()*60+n.getMinutes(),g1=dk(VERI.geceBaslangic),g2=dk(VERI.geceBitis);
+  $("gece").style.display=(g1>g2?(t>=g1||t<g2):(t>=g1&&t<g2))?"flex":"none";
+  const O=VERI.takvim.map(x=>({a:tarih(x[0]),b:tarih(x[1]),ad:x[2]})).filter(o=>o.b>=bugun).sort((p,q)=>p.a-q.a);
+  const gelecek=O.filter(o=>o.a>bugun),suren=O.filter(o=>o.a<=bugun);
+  let h="";
+  if(gelecek.length){const o=gelecek[0],g=Math.round((o.a-bugun)/864e5);
+    h=`<small>${esc(o.ad.toUpperCase())}</small><b>${g}</b><span>${g==1?"gün kaldı · yarın":"gün kaldı"}</span><em>${kisa(o.a)} ${GUN[o.a.getDay()]}</em>`}
+  if(suren.length) h=`<small>ŞU AN</small><span style="display:block;font-size:46px;line-height:1.2;margin:14px 0">${esc(suren[0].ad)}</span><em>${kisa(suren[0].b)}'e kadar</em>`+(gelecek.length?`<em style="color:#fff;font-size:26px">Sonra: ${esc(gelecek[0].ad)} · ${Math.round((gelecek[0].a-bugun)/864e5)} gün</em>`:"");
+  $("sayac").innerHTML=h||"<small>TAKVİM</small><span>Güncellenecek</span>";
+  $("liste").innerHTML=O.filter(o=>!suren.includes(o)||suren.indexOf(o)>0).slice(0,4).map(o=>`<div class="olay"><b>${esc(o.ad)}</b><span>${kisa(o.a)}</span></div>`).join("")||"<div class='olay'>—</div>";
+}
+guncelle();setInterval(guncelle,20000);
+/* bir günde bir kez yenile (takılmalara karşı) */
+setTimeout(()=>location.reload(),6*3600*1000);
+</script>
+</body></html>
